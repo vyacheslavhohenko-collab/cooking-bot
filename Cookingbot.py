@@ -1,35 +1,34 @@
 import os
-from threading import Thread
 from deep_translator import GoogleTranslator
-from flask import Flask
+from flask import Flask, request
 import requests
 import telebot
 
-# 1. Запуск Flask-сервера для Render (чтобы проходил Health Check)
-app = Flask('')
-
-
-@app.route('/')
-def home():
-  return 'Бот работает 24/7!'
-
-
-def run_flask():
-  port = int(os.environ.get('PORT', 8080))
-  app.run(host='0.0.0.0', port=port)
-
-
-def keep_alive():
-  t = Thread(target=run_flask)
-  t.start()
-
-
-# 2. Твой Бот
 TOKEN = '8825878133:AAGmb7qfgjDLWs1_i_4SzS0pdj_9Rp7UcXQ'
 bot = telebot.TeleBot(TOKEN)
+app = Flask(__name__)
 
 to_en = GoogleTranslator(source='auto', target='en')
 to_ru = GoogleTranslator(source='en', target='ru')
+
+
+# Обработка входящих сообщений от Telegram через Webhook
+@app.route('/' + TOKEN, methods=['POST'])
+def getMessage():
+  json_string = request.stream.read().decode('utf-8')
+  update = telebot.types.Update.de_json(json_string)
+  bot.process_new_updates([update])
+  return '!', 200
+
+
+@app.route('/')
+def webhook():
+  bot.remove_webhook()
+  # Автоматически получаем URL сервиса на Render
+  render_url = os.environ.get('RENDER_EXTERNAL_URL')
+  if render_url:
+    bot.set_webhook(url=render_url + '/' + TOKEN)
+  return 'Бот работает через Webhook!', 200
 
 
 @bot.message_handler(commands=['start'])
@@ -78,6 +77,10 @@ def send_recipe(message):
         message.chat.id, f"К сожалению, по запросу '{user_text}' ничего не найдено."
     )
 
+
+if __name__ == '__main__':
+  port = int(os.environ.get('PORT', 5000))
+  app.run(host='0.0.0.0', port=port)
 
 # 3. Запуск сервера и бота
 if __name__ == '__main__':
