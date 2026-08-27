@@ -1,1 +1,4 @@
 pyTelegramBotAPI
+deep_translator
+requests
+Flask
